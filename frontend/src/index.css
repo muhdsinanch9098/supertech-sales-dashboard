@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply m-0 bg-page font-sans text-ink; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #8bb5ff; outline-offset: 2px; }
+  h1 { @apply mb-1 text-[26px] font-bold max-sm:text-[21px]; }
+  h2 { @apply mb-4 text-base font-bold; }
+}
+
+@layer components {
+  .card { @apply rounded-card border border-line bg-white p-[19px] shadow-card max-sm:p-3; }
+  .panel { @apply rounded-card border border-line bg-white p-[19px] shadow-card; }
+  .sub { @apply text-xs text-ink-muted; }
+  .field { @apply rounded-lg border border-line-input bg-white px-3 py-2.5 text-[13px] text-ink-soft; }
+  .btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-line-input bg-white px-3 py-2.5 text-[13px] font-semibold text-ink-soft hover:bg-thead disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
+  .alert { @apply mb-4 rounded-[9px] border border-warn-border bg-warn-bg px-3.5 py-3 text-[13px] text-warn-text; }
+  .alert-error { @apply border-err-border bg-err-bg text-err-text; }
+  .alert-info { @apply border-info-border bg-info-bg text-info-text; }
+  .badge { @apply inline-block rounded-md bg-badge-bg px-2 py-1 text-[11px] text-badge-text; }
+  .pill { @apply inline-block whitespace-nowrap rounded-md bg-ok-bg px-2 py-1 text-[11px] text-ok-text; }
+  .pill-ret { @apply bg-ret-bg text-ret-text; }
+  .pill-err { @apply bg-err-bg text-err-text; }
+  .pill-info { @apply bg-info-bg text-info-text; }
+  .row { @apply flex items-center justify-between gap-2.5 border-b border-line-row py-3 text-[13px] last:border-0; }
+  .meter { @apply mt-1.5 h-[7px] overflow-hidden rounded-lg bg-[#e9eff8]; }
+  .meter > span { @apply block h-full rounded-lg bg-[#3d80e8]; }
+  .link { @apply cursor-pointer border-0 bg-transparent p-0 text-left text-[#245bc0] underline hover:text-brand-dark; }
+  .th { @apply whitespace-nowrap border-b border-line-table bg-thead px-[11px] py-[13px] text-left text-[13px] font-semibold text-[#6e7f96]; }
+  .td { @apply whitespace-nowrap border-b border-line-table px-[11px] py-[13px] text-[13px]; }
+  .skeleton { @apply animate-pulse rounded-md bg-[#e6edf7]; }
+}
