@@ -21,7 +21,7 @@ def count_lines():
         return db.scalar(select(func.count()).select_from(InvoiceLine))
 
 
-def test_returns_expenses_costs_duplicates_and_intercompany_are_flagged(client, auth, workbook_path):
+def test_returns_expenses_costs_and_duplicates_are_flagged(client, auth, workbook_path):
     main = [
         line(),
         line(move="HO-RINV-08-2026-0001", qty=-1, taxable=-500, cost=-400),
@@ -35,7 +35,8 @@ def test_returns_expenses_costs_duplicates_and_intercompany_are_flagged(client, 
     r = upload(client, auth, workbook_path)
     assert r.status_code == 201
     got, _ = codes(client, auth, r.json()["id"])
-    assert {"NEGATIVE_RETURN", "POSSIBLE_INTERCOMPANY", "ZERO_COST", "BELOW_COST", "DUPLICATE_IN_FILE", "EXPENSE_LINE"} <= got
+    assert {"NEGATIVE_RETURN", "ZERO_COST", "BELOW_COST", "DUPLICATE_IN_FILE", "EXPENSE_LINE"} <= got
+    assert "POSSIBLE_INTERCOMPANY" not in got
     assert r.json()["can_confirm"] is True
 
 

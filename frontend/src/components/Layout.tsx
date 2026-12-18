@@ -7,7 +7,6 @@ const NAV = [
   { to: '/transactions', label: 'Transactions', icon: '▤', title: 'Transaction Explorer' },
   { to: '/team', label: 'Sales Team', icon: '♙', title: 'Sales Team Performance' },
   { to: '/products', label: 'Products', icon: '▣', title: 'Product Performance' },
-  { to: '/customers', label: 'Customers', icon: '☰', title: 'Customer Performance' },
   { to: '/companies', label: 'Company Comparison', icon: '⇄', title: 'Company Comparison' },
   { to: '/reports', label: 'Reports', icon: '⤓', title: 'Reports & Exports' },
   { to: '/imports', label: 'Import History', icon: '◷', title: 'Import History' },

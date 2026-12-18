@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import Brand, Company, Customer, ImportBatch, ImportValidationIssue, InvoiceLine, Product, Salesperson
+from app.models import Brand, Company, ImportBatch, ImportValidationIssue, InvoiceLine, Product, Salesperson
 from app.repositories import analytics
 from app.repositories.filters import LineFilters, filtered
 
@@ -25,7 +25,6 @@ CATALOG = [
     {"kind": "sales", "title": "Sales summary", "description": "Net sales per day, SPT Main and SPT NT kept separate."},
     {"kind": "salesperson", "title": "Sales by salesperson", "description": "Net sales, units, returns and (where costs exist) profit per salesperson."},
     {"kind": "product", "title": "Sales by product", "description": "Net sales and units per product."},
-    {"kind": "customer", "title": "Sales by customer", "description": "Net sales per customer, with possible intercompany customers marked."},
     {"kind": "company", "title": "Company comparison", "description": "SPT Main and SPT NT side by side (not consolidated)."},
     {"kind": "returns", "title": "Returns", "description": "Return/credit-note lines matching the active filters."},
     {"kind": "data_quality", "title": "Data-quality report", "description": "Validation issues from the most recent confirmed import."},
@@ -50,26 +49,26 @@ def _txn_rows(db: Session, f: LineFilters, only_returns: bool = False) -> tuple[
     """Yield invoice lines with source references, optionally restricting the report to returns."""
     if only_returns:
         f = LineFilters(**{**f.__dict__, "line_type": "return"})
-    cols = [InvoiceLine.invoice_date, Company.name, InvoiceLine.move, Customer.name, Customer.is_intercompany, Salesperson.display_name,
+    cols = [InvoiceLine.invoice_date, Company.name, InvoiceLine.move, Salesperson.display_name,
             Product.name, Brand.name, InvoiceLine.category, InvoiceLine.department, InvoiceLine.qty, InvoiceLine.taxable_amount,
             InvoiceLine.cost, InvoiceLine.cost_status, InvoiceLine.line_type, InvoiceLine.company_profit_source,
             InvoiceLine.company_profit_pct_source, InvoiceLine.so_reference, InvoiceLine.source_sheet, InvoiceLine.source_row]
-    header = ["Date", "Company", "Invoice (Move)", "Customer", "Possible intercompany", "Salesperson", "Product", "Brand", "Category", "Department",
+    header = ["Date", "Company", "Invoice (Move)", "Salesperson", "Product", "Brand", "Category", "Department",
               "Qty", "Taxable amount", "Cost", "Cost status", "Line type", "Company profit (source)", "Company profit % (source)",
               "SO reference", "Source sheet", "Source row"]
     stmt = filtered(cols, f, default_exclude_expense=f.line_type is None).order_by(InvoiceLine.invoice_date, InvoiceLine.id)
-    rows = ([r[0].isoformat(), *[_num(x) for x in r[1:4]], "Yes" if r[4] else "No", *[_num(x) for x in r[5:]]] for r in db.execute(stmt))
+    rows = ([r[0].isoformat(), *[_num(x) for x in r[1:]]] for r in db.execute(stmt))
     return header, rows
 
 
 def _breakdown_rows(db: Session, f: LineFilters, settings: Settings, dim: str, label: str) -> tuple[list[str], list[list[Any]]]:
     """Map ranked analytics to export rows, labeling missing profit rather than treating it as zero."""
     data = analytics.breakdown(db, f, dim, settings, limit=200, offset=0, sort="net_sales", q=None)
-    header = [label, "Net sales", "Units sold", "Invoices", "Return value", "Gross profit", "Gross margin %", "Cost data status", "Cost coverage %", "Intercompany sales"]
+    header = [label, "Net sales", "Units sold", "Invoices", "Return value", "Gross profit", "Gross margin %", "Cost data status", "Cost coverage %"]
     rows = [[i["label"] + (" (Store - not an individual)" if i.get("is_store") else ""), i["net_sales"], i["units_sold"], i["invoice_count"], i["return_value"],
              i["gross_profit"] if i["gross_profit"] is not None else "Cost data incomplete",
              i["gross_margin_pct"] if i["gross_margin_pct"] is not None else "Cost data incomplete",
-             i["cost_data_status"], i["cost_coverage_pct"], i["intercompany_sales"]] for i in data["items"]]
+             i["cost_data_status"], i["cost_coverage_pct"]] for i in data["items"]]
     return header, rows
 
 
@@ -85,8 +84,8 @@ def build_report(db: Session, settings: Settings, kind: str, f: LineFilters) -> 
         t = analytics.trend(db, f, "day")
         codes = t["companies"]
         return "sales_by_day", ["Date", *[f"{c} net sales" for c in codes]], [[s["period"], *[s["by_company"].get(c) for c in codes]] for s in t["series"]]
-    if kind in {"salesperson", "product", "customer", "company"}:
-        dim = {"salesperson": "salespeople", "product": "products", "customer": "customers", "company": "companies"}[kind]
+    if kind in {"salesperson", "product", "company"}:
+        dim = {"salesperson": "salespeople", "product": "products", "company": "companies"}[kind]
         h, r = _breakdown_rows(db, f, settings, dim, kind.capitalize())
         return f"{kind}_report", h, r
     if kind == "data_quality":

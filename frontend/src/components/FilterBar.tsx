@@ -5,7 +5,7 @@ import { FILTER_LABELS, type FilterKey } from '../lib/filters';
 import { addDays, fmtDate } from '../lib/format';
 
 /** Edits a substring filter without adding a browser history entry for every keystroke. */
-function TextFilter({ label, param, placeholder }: { label: string; param: 'customer' | 'product'; placeholder: string }) {
+function TextFilter({ label, param, placeholder }: { label: string; param: 'product'; placeholder: string }) {
   const { filters, update } = useFilters();
   const current = filters[param] ?? '';
   const [v, setV] = useDebouncedText(current, (x) => update({ [param]: x }));
@@ -15,7 +15,7 @@ function TextFilter({ label, param, placeholder }: { label: string; param: 'cust
 }
 
 /** Limits visible controls via `show`; hidden filters still apply and can be removed. */
-export function FilterBar({ show = ['date', 'company', 'salesperson', 'brand', 'customer', 'product'] }: { show?: string[] }) {
+export function FilterBar({ show = ['date', 'company', 'salesperson', 'brand', 'product'] }: { show?: string[] }) {
   const { filters, update, clear } = useFilters();
   const { data: opt } = useFilterOptions();
   const max = opt?.date_max ?? null;
@@ -72,7 +72,6 @@ export function FilterBar({ show = ['date', 'company', 'salesperson', 'brand', '
             {opt?.brands.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
         )}
-        {show.includes('customer') && <TextFilter label="Customer contains" param="customer" placeholder="Customer…" />}
         {show.includes('product') && <TextFilter label="Product contains" param="product" placeholder="Product…" />}
         {has && <button className="btn" onClick={clear}>Clear filters</button>}
       </div>

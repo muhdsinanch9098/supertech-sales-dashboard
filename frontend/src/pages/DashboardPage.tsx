@@ -89,9 +89,6 @@ export function DashboardPage() {
                   {companies.data?.items.length === 0 && <p className="sub">No matching data for the current filters.</p>}
                 </>
               )}
-              {summary.data && summary.data.companies.some((c) => c.intercompany_sales !== 0) && (
-                <p className="sub mt-3">Possible intercompany sales are included: {summary.data.companies.filter((c) => c.intercompany_sales !== 0).map((c) => `${c.name} ${fmtMoney(c.intercompany_sales)}`).join(' · ')}</p>
-              )}
             </Panel>
           </div>
 
@@ -105,7 +102,6 @@ export function DashboardPage() {
             <TopPanel dim="salespeople" title="Top sales contributors" names={names} />
             <TopPanel dim="products" title="Top products" names={names} />
             <TopPanel dim="brands" title="Top brands" names={names} />
-            <TopPanel dim="customers" title="Top customers" names={names} />
           </div>
         </>
       )}

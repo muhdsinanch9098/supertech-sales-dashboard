@@ -29,7 +29,6 @@ export function InvoiceDrawer({ company, number, onClose }: { company: string; n
           <>
             <div className="panel mb-4 grid grid-cols-2 gap-3 text-[13px] max-sm:grid-cols-1">
               <div><div className="sub">Date</div>{fmtDate(d.date)}</div>
-              <div><div className="sub">Customer</div>{d.customer} {d.intercompany && <span className="badge ml-1">Possible intercompany</span>}</div>
               <div><div className="sub">Type</div>{d.is_return ? <span className="pill pill-ret">Return</span> : <span className="pill">Sale</span>}</div>
               <div><div className="sub">Reference note</div>{d.note ?? '—'}</div>
               <div><div className="sub">Net sales</div><b>{fmtMoney(d.totals.net_sales)}</b></div>

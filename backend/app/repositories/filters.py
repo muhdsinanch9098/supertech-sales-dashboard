@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import Query
 from sqlalchemy import Select, and_, or_, select
 
-from app.models import Brand, Company, Customer, InvoiceLine, Product, Salesperson
+from app.models import Brand, Company, InvoiceLine, Product, Salesperson
 
 
 @dataclass
@@ -17,14 +17,11 @@ class LineFilters:
     date_to: date | None = None
     companies: list[str] = field(default_factory=list)
     salesperson: str | None = None
-    customer_id: int | None = None
-    customer: str | None = None
     product_id: int | None = None
     product: str | None = None
     brand: str | None = None
     category: str | None = None
     line_type: str | None = None
-    intercompany: str = "all"
     cost_status: str | None = None
     q: str | None = None
 
@@ -38,14 +35,11 @@ def filters_dep(
     date_to: Annotated[date | None, Query()] = None,
     company: Annotated[str | None, Query(max_length=100)] = None,
     salesperson: Annotated[str | None, Query(max_length=100)] = None,
-    customer_id: Annotated[int | None, Query()] = None,
-    customer: Annotated[str | None, Query(max_length=200)] = None,
     product_id: Annotated[int | None, Query()] = None,
     product: Annotated[str | None, Query(max_length=200)] = None,
     brand: Annotated[str | None, Query(max_length=100)] = None,
     category: Annotated[str | None, Query(max_length=200)] = None,
     line_type: Annotated[str | None, Query(pattern="^(sale|return|expense)$")] = None,
-    intercompany: Annotated[str, Query(pattern="^(all|only|exclude)$")] = "all",
     cost_status: Annotated[str | None, Query(pattern="^(present|missing)$")] = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> LineFilters:
@@ -54,8 +48,8 @@ def filters_dep(
         date_from=date_from, date_to=date_to,
         companies=[c.strip().upper() for c in company.split(",") if c.strip()] if company else [],
         salesperson=salesperson.strip().upper() if salesperson else None,
-        customer_id=customer_id, customer=customer, product_id=product_id, product=product, brand=brand,
-        category=category, line_type=line_type, intercompany=intercompany, cost_status=cost_status, q=q,
+        product_id=product_id, product=product, brand=brand, category=category, line_type=line_type,
+        cost_status=cost_status, q=q,
     )
 
 
@@ -70,7 +64,6 @@ def base_from(stmt: Select) -> Select:
     return (
         stmt.select_from(InvoiceLine)
         .join(Company, Company.id == InvoiceLine.company_id)
-        .join(Customer, Customer.id == InvoiceLine.customer_id)
         .join(Product, Product.id == InvoiceLine.product_id)
         .join(Salesperson, Salesperson.id == InvoiceLine.salesperson_id)
         .outerjoin(Brand, Brand.id == InvoiceLine.brand_id)
@@ -89,10 +82,6 @@ def apply_filters(stmt: Select, f: LineFilters, *, ignore_dates: bool = False, d
         conds.append(Company.code.in_(f.companies))
     if f.salesperson:
         conds.append(Salesperson.normalized_name == f.salesperson)
-    if f.customer_id is not None:
-        conds.append(InvoiceLine.customer_id == f.customer_id)
-    if f.customer:
-        conds.append(Customer.name.ilike(_like(f.customer), escape="\\"))
     if f.product_id is not None:
         conds.append(InvoiceLine.product_id == f.product_id)
     if f.product:
@@ -105,16 +94,12 @@ def apply_filters(stmt: Select, f: LineFilters, *, ignore_dates: bool = False, d
         conds.append(InvoiceLine.line_type == f.line_type)
     elif default_exclude_expense:
         conds.append(InvoiceLine.line_type != "expense")
-    if f.intercompany == "only":
-        conds.append(Customer.is_intercompany.is_(True))
-    elif f.intercompany == "exclude":
-        conds.append(Customer.is_intercompany.is_(False))
     if f.cost_status:
         conds.append(InvoiceLine.cost_status == f.cost_status)
     if f.q:
         t = _like(f.q)
         conds.append(or_(
-            InvoiceLine.move.ilike(t, escape="\\"), Customer.name.ilike(t, escape="\\"), Product.name.ilike(t, escape="\\"),
+            InvoiceLine.move.ilike(t, escape="\\"), Product.name.ilike(t, escape="\\"),
             Salesperson.normalized_name.ilike(t, escape="\\"), Salesperson.display_name.ilike(t, escape="\\"),
             InvoiceLine.so_reference.ilike(t, escape="\\"),
         ))

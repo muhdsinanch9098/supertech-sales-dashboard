@@ -30,7 +30,7 @@ export function RankedPage({ dim, title, noun, show }: { dim: AnalyticsDim; titl
 
   return (
     <Panel title={title} sub={`ranked by ${sort === 'units' ? 'units' : sort === 'profit' ? 'gross profit' : 'net sales'}`}>
-      <FilterBar show={show ?? ['date', 'company', 'salesperson', 'brand', 'customer', 'product']} />
+      <FilterBar show={show ?? ['date', 'company', 'salesperson', 'brand', 'product']} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input className="field min-w-[240px]" type="search" aria-label={`Search ${noun}`} placeholder={`Search ${noun}…`} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="field" aria-label="Sort by" value={sort} onChange={(e) => update({ sort: e.target.value })}>
@@ -59,7 +59,6 @@ export function RankedPage({ dim, title, noun, show }: { dim: AnalyticsDim; titl
                         {it.label}
                       </button>
                       {it.is_store && <span className="badge ml-2">Store (not an individual)</span>}
-                      {it.intercompany_sales !== 0 && <span className="badge ml-2" title={`Includes ${fmtMoney(it.intercompany_sales)} possible intercompany`}>Intercompany</span>}
                       <div className="meter" aria-hidden="true"><span style={{ width: `${Math.max(2, (Math.abs(it.net_sales) / max) * 100)}%` }} /></div>
                     </td>
                     <td className="td text-right font-bold">{fmtMoney(it.net_sales)}</td>

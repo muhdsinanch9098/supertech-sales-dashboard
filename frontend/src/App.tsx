@@ -27,8 +27,7 @@ export default function App() {
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="team" element={<RankedPage dim="salespeople" title="Salesperson leaderboard" noun="salespeople" />} />
         <Route path="products" element={<RankedPage dim="products" title="Products" noun="products" />} />
-        <Route path="customers" element={<RankedPage dim="customers" title="Customers" noun="customers" />} />
-        <Route path="companies" element={<RankedPage dim="companies" title="Company comparison" noun="companies" show={['date', 'salesperson', 'brand', 'customer', 'product']} />} />
+        <Route path="companies" element={<RankedPage dim="companies" title="Company comparison" noun="companies" />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="imports" element={<ImportHistoryPage />} />
         <Route path="imports/:id" element={<ImportDetailPage />} />

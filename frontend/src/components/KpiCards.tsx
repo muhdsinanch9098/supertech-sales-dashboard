@@ -69,10 +69,9 @@ export function KpiCards({ summary }: { summary: DashboardSummary }) {
         <Card label="GROSS MARGIN" entries={map((c) => profitEntry(c, 'margin'))} />
         <Card label="RETURN VALUE" entries={map((c) => ({ value: fmtMoneyCompact(c.return_value) }))} note="Review credit notes" />
         <Card label="UNITS SOLD" entries={map((c) => ({ value: fmtQty(c.units_sold) }))} note="Sale lines" />
-        <Card label="ACTIVE CUSTOMERS" entries={map((c) => ({ value: fmtInt(c.active_customers), sub: c.customer_data === 'missing' ? 'Customer names not provided' : undefined }))} note="With sales in period" />
       </div>
       {multi && (
-        <div className="alert alert-info" role="note">Companies shown separately – intercompany treatment pending approval.</div>
+        <div className="alert alert-info" role="note">Companies shown separately.</div>
       )}
     </div>
   );

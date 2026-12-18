@@ -54,7 +54,7 @@ export function UploadPage() {
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <h2>Import workflow</h2>
-      {['Preview sheets, columns, date range and record counts', 'Review validation: missing costs, returns, duplicates, overlaps, possible intercompany', 'Explicitly confirm how overlapping uploads are handled', 'Import is saved with history and an audit trail'].map((t, i) => (
+      {['Preview sheets, columns, date range and record counts', 'Review validation: missing costs, returns, duplicates and overlaps', 'Explicitly confirm how overlapping uploads are handled', 'Import is saved with history and an audit trail'].map((t, i) => (
         <div key={t} className="row">{i + 1}. {t}</div>
       ))}
     </Panel>

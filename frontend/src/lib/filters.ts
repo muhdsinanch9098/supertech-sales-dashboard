@@ -1,15 +1,15 @@
 // Shared filter query params (see API contract). URL query string is the source of truth.
 export const FILTER_KEYS = [
-  'date_from', 'date_to', 'company', 'salesperson', 'customer_id', 'customer', 'product_id', 'product',
-  'brand', 'category', 'line_type', 'intercompany', 'cost_status',
+  'date_from', 'date_to', 'company', 'salesperson', 'product_id', 'product',
+  'brand', 'category', 'line_type', 'cost_status',
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
 
 export const FILTER_LABELS: Record<FilterKey, string> = {
-  date_from: 'From', date_to: 'To', company: 'Company', salesperson: 'Salesperson', customer_id: 'Customer ID',
-  customer: 'Customer', product_id: 'Product ID', product: 'Product', brand: 'Brand', category: 'Category',
-  line_type: 'Type', intercompany: 'Intercompany', cost_status: 'Cost',
+  date_from: 'From', date_to: 'To', company: 'Company', salesperson: 'Salesperson',
+  product_id: 'Product ID', product: 'Product', brand: 'Brand', category: 'Category',
+  line_type: 'Type', cost_status: 'Cost',
 };
 
 /** Reads only recognized, nonempty filters, leaving sort, search and pagination to the view. */
@@ -31,7 +31,6 @@ export function drillFilter(dim: string, key: string): Filters {
     case 'salespeople': return { salesperson: key };
     case 'products': return { product_id: key };
     case 'brands': return { brand: key };
-    case 'customers': return { customer_id: key };
     case 'companies': return { company: key };
     default: return {};
   }

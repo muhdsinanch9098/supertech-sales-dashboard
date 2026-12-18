@@ -13,7 +13,6 @@ const COLS: { key: string; label: string; sort?: string; num?: boolean }[] = [
   { key: 'date', label: 'Date', sort: 'date' },
   { key: 'company', label: 'Company', sort: 'company' },
   { key: 'invoice', label: 'Invoice', sort: 'invoice' },
-  { key: 'customer', label: 'Customer', sort: 'customer' },
   { key: 'salesperson', label: 'Salesperson', sort: 'salesperson' },
   { key: 'product', label: 'Product', sort: 'product' },
   { key: 'brand', label: 'Brand', sort: 'brand' },
@@ -44,12 +43,9 @@ export function TransactionsPage() {
       <Panel title="Invoice transaction explorer" actions={<ExportLinks kind="transactions" filters={filters} extra={{ q: q || undefined }} />}>
         <FilterBar />
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <input className="field min-w-[260px] flex-1" type="search" aria-label="Search transactions" placeholder="Search invoice, customer, salesperson, product…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="field min-w-[260px] flex-1" type="search" aria-label="Search transactions" placeholder="Search invoice, salesperson, product…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="field" aria-label="Transaction type" value={filters.line_type ?? ''} onChange={(e) => update({ line_type: e.target.value })}>
             <option value="">All transactions</option><option value="sale">Sale</option><option value="return">Return</option><option value="expense">Expense</option>
-          </select>
-          <select className="field" aria-label="Intercompany" value={filters.intercompany ?? ''} onChange={(e) => update({ intercompany: e.target.value })}>
-            <option value="">Intercompany: all</option><option value="exclude">Exclude possible intercompany</option><option value="only">Only possible intercompany</option>
           </select>
           <select className="field" aria-label="Cost status" value={filters.cost_status ?? ''} onChange={(e) => update({ cost_status: e.target.value })}>
             <option value="">Cost: all</option><option value="present">Cost recorded</option><option value="missing">Cost missing</option>
@@ -91,7 +87,6 @@ export function TransactionsPage() {
                         <td className="td">{fmtDate(r.date)}</td>
                         <td className="td">{r.company_name}</td>
                         <td className="td">{r.invoice_number ? <span className="link">{r.invoice_number}</span> : <span className="sub">—</span>}</td>
-                        <td className="td">{r.customer} {r.intercompany && <span className="badge ml-1" title="Customer name matches a Supertech group entity">Possible intercompany</span>}</td>
                         <td className="td">{r.salesperson}</td>
                         <td className="td max-w-[320px] truncate" title={r.product}>{r.product}</td>
                         <td className="td">{r.brand ?? '—'}</td>

@@ -55,7 +55,8 @@ def test_no_consolidated_total_and_companies_not_summed(loaded):
     assert s["combined"] is None
     assert {c["code"] for c in s["companies"]} == {"SPT_MAIN", "SPT_NT"}
     codes = {w["code"] for w in s["warnings"]}
-    assert {"INTERCOMPANY", "COST_INCOMPLETE", "COMPANY_INCOMPLETE"} <= codes
+    assert {"COST_INCOMPLETE", "COMPANY_INCOMPLETE"} <= codes
+    assert not {"INTERCOMPANY", "CUSTOMER_MISSING"} & codes
 
 
 def test_consolidated_only_when_explicitly_enabled(loaded, settings):
@@ -67,15 +68,15 @@ def test_consolidated_only_when_explicitly_enabled(loaded, settings):
         settings.allow_consolidated_totals = False
 
 
-def test_filters_company_date_salesperson_brand_customer(loaded):
+def test_filters_company_date_salesperson_brand(loaded):
     g = lambda q: loaded.get("/api/dashboard/summary?" + q).json()
     assert comp(g("company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300 and len(g("company=SPT_MAIN")["companies"]) == 1
     assert comp(g("date_from=2026-08-04&date_to=2026-08-05&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3500
     assert comp(g("salesperson=ANAND&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3000
     assert comp(g("brand=DELL&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3000
-    assert comp(g("customer=supertech&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 4000
-    assert comp(g("intercompany=exclude&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 4300
-    assert comp(g("intercompany=only&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 4000
+    # customer / intercompany filters no longer exist: they are ignored and change nothing
+    assert comp(g("customer=supertech&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300
+    assert comp(g("intercompany=only&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300
 
 
 def test_comparison_hidden_when_no_comparable_data(loaded):
@@ -121,7 +122,7 @@ def test_rashidtc_alias_display(loaded):
 def test_analytics_pagination_search_and_unknown_dim(loaded):
     j = loaded.get("/api/analytics/salespeople?limit=1&offset=1").json()
     assert j["total"] == 4 and len(j["items"]) == 1
-    assert loaded.get("/api/analytics/customers?q=supertech").json()["total"] == 1
+    assert loaded.get("/api/analytics/customers").status_code == 404
     assert loaded.get("/api/analytics/nonsense").status_code == 404
     assert loaded.get("/api/analytics/salespeople?limit=1000").status_code == 422
 
@@ -145,7 +146,7 @@ def test_search_treats_wildcards_literally(loaded):
 
 def test_invoice_drilldown_has_lines_source_and_flags(loaded):
     d = loaded.get("/api/transactions/invoice", params={"company": "SPT_NT", "number": "HOG-INV-08-2026-1"}).json()
-    assert d["customer"] == "ACME TRADING" and len(d["lines"]) == 1
+    assert "customer" not in d and "intercompany" not in d and len(d["lines"]) == 1
     ln = d["lines"][0]
     assert ln["source_sheet"] == "SPT NT" and ln["source_row"] == 2
     assert any(f["code"] == "ZERO_COST" for f in ln["flags"])

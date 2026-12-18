@@ -18,10 +18,9 @@ export interface FilterOptions {
 
 export interface CompanyKpis {
   code: CompanyCode; name: string; detail_status: 'complete' | 'incomplete'; has_data: boolean;
-  net_sales: number; invoice_count: number; return_value: number; units_sold: number; active_customers: number | null;
-  customer_data: 'available' | 'partial' | 'missing';
+  net_sales: number; invoice_count: number; return_value: number; units_sold: number;
   gross_profit: number | null; gross_margin_pct: number | null; cost_coverage_pct: number | null;
-  cost_data_status: CostDataStatus; intercompany_sales: number; expense_lines: number;
+  cost_data_status: CostDataStatus; expense_lines: number;
 }
 export interface Warning { code: string; severity: Severity; message: string }
 export interface Comparison {
@@ -38,21 +37,21 @@ export interface TrendPoint {
 }
 export interface SalesTrend { granularity: string; companies: CompanyCode[]; series: TrendPoint[] }
 
-export type AnalyticsDim = 'salespeople' | 'products' | 'brands' | 'customers' | 'companies';
+export type AnalyticsDim = 'salespeople' | 'products' | 'brands' | 'companies';
 export interface AnalyticsItem {
   key: string; label: string; net_sales: number; units_sold: number; invoice_count: number; return_value: number;
   gross_profit: number | null; gross_margin_pct: number | null; cost_data_status: CostDataStatus;
-  cost_coverage_pct: number | null; intercompany_sales: number; is_store: boolean | null;
+  cost_coverage_pct: number | null; is_store: boolean | null;
   by_company: Record<CompanyCode, number>;
 }
 export interface AnalyticsResponse { total: number; items: AnalyticsItem[] }
 
 export interface TransactionItem {
   id: number; date: string; company_code: CompanyCode; company_name: string; invoice_number: string | null;
-  customer: string; customer_id: number; salesperson: string; salesperson_key: string; product: string;
+  salesperson: string; salesperson_key: string; product: string;
   product_id: number; brand: string | null; category: string | null; department: string | null; qty: number;
   taxable_amount: number; cost: number; cost_status: 'present' | 'missing';
-  line_type: 'sale' | 'return' | 'expense'; is_return: boolean; intercompany: boolean;
+  line_type: 'sale' | 'return' | 'expense'; is_return: boolean;
   source_sheet: string; source_row: number; flag_count: number;
 }
 export interface TransactionsResponse {
@@ -70,7 +69,7 @@ export interface InvoiceLine {
 }
 export interface InvoiceDetail {
   company_code: CompanyCode; company_name: string; number: string; note: string | null; date: string;
-  customer: string; intercompany: boolean; is_return: boolean;
+  is_return: boolean;
   totals: { net_sales: number; qty: number; cost: number; cost_data_status: CostDataStatus };
   lines: InvoiceLine[];
 }

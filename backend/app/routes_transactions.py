@@ -12,14 +12,14 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.domain import finance
 from app.domain.normalize import split_move
-from app.models import Brand, Company, Customer, ImportValidationIssue, Invoice, InvoiceLine, Product, Salesperson
+from app.models import Brand, Company, ImportValidationIssue, Invoice, InvoiceLine, Product, Salesperson
 from app.repositories.filters import LineFilters, base_from, filters_dep, filtered
 from app.security import PROTECTED
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"], dependencies=PROTECTED)
 
 SORTS = {
-    "date": InvoiceLine.invoice_date, "company": Company.name, "invoice": InvoiceLine.move, "customer": Customer.name,
+    "date": InvoiceLine.invoice_date, "company": Company.name, "invoice": InvoiceLine.move,
     "salesperson": Salesperson.display_name, "product": Product.name, "brand": Brand.name, "qty": InvoiceLine.qty,
     "taxable": InvoiceLine.taxable_amount,
 }
@@ -43,7 +43,7 @@ def issue_counts(db: Session, rows: list) -> dict[tuple[int, str, int], list[Imp
 @router.get("")
 def list_transactions(
     f: LineFilters = Depends(filters_dep),
-    sort: Annotated[Literal["date", "company", "invoice", "customer", "salesperson", "product", "brand", "qty", "taxable"], Query()] = "date",
+    sort: Annotated[Literal["date", "company", "invoice", "salesperson", "product", "brand", "qty", "taxable"], Query()] = "date",
     dir: Annotated[Literal["asc", "desc"], Query()] = "desc",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -52,7 +52,7 @@ def list_transactions(
     """Page matching lines while computing company totals over the entire filtered selection."""
     cols = [
         InvoiceLine.id, InvoiceLine.invoice_date, Company.code.label("company_code"), Company.name.label("company_name"),
-        InvoiceLine.move, Customer.name.label("customer"), InvoiceLine.customer_id, Customer.is_intercompany,
+        InvoiceLine.move,
         Salesperson.display_name.label("salesperson"), Salesperson.normalized_name.label("salesperson_key"),
         Product.name.label("product"), InvoiceLine.product_id, Brand.name.label("brand"), InvoiceLine.category,
         InvoiceLine.department, InvoiceLine.qty, InvoiceLine.taxable_amount, InvoiceLine.cost, InvoiceLine.cost_status,
@@ -69,11 +69,11 @@ def list_transactions(
         number, _ = split_move(r.move)
         items.append({
             "id": r.id, "date": r.invoice_date.isoformat(), "company_code": r.company_code, "company_name": r.company_name,
-            "invoice_number": number, "customer": r.customer, "customer_id": r.customer_id, "salesperson": r.salesperson,
+            "invoice_number": number, "salesperson": r.salesperson,
             "salesperson_key": r.salesperson_key, "product": r.product, "product_id": r.product_id, "brand": r.brand,
             "category": r.category, "department": r.department, "qty": float(r.qty), "taxable_amount": finance.money(r.taxable_amount),
             "cost": finance.money(r.cost), "cost_status": r.cost_status, "line_type": r.line_type, "is_return": r.line_type == "return",
-            "intercompany": bool(r.is_intercompany), "source_sheet": r.source_sheet, "source_row": r.source_row,
+            "source_sheet": r.source_sheet, "source_row": r.source_row,
             "flag_count": len(flags.get((r.import_batch_id, r.source_sheet, r.source_row), [])),
         })
     return {"total": int(total), "page": page, "page_size": page_size,
@@ -84,12 +84,12 @@ def list_transactions(
 def invoice_detail(company: str, number: Annotated[str, Query(min_length=1, max_length=120)], db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
     """Look up a company-scoped invoice with its source rows, validation flags and cost coverage."""
     inv = db.execute(
-        select(Invoice, Company, Customer).join(Company, Company.id == Invoice.company_id).join(Customer, Customer.id == Invoice.customer_id)
+        select(Invoice, Company).join(Company, Company.id == Invoice.company_id)
         .where(Company.code == company.upper(), Invoice.number == number.upper())
     ).first()
     if not inv:
         raise HTTPException(404, "Invoice not found")
-    invoice, comp, cust = inv
+    invoice, comp = inv
     cols = [InvoiceLine, Product.name.label("product"), Brand.name.label("brand")]
     rows = db.execute(base_from(select(*cols)).where(InvoiceLine.invoice_id == invoice.id).order_by(InvoiceLine.source_row)).all()
     flags = issue_counts(db, [r.InvoiceLine for r in rows])
@@ -113,7 +113,7 @@ def invoice_detail(company: str, number: Annotated[str, Query(min_length=1, max_
         })
     return {
         "company_code": comp.code, "company_name": comp.name, "number": invoice.number, "note": invoice.note,
-        "date": invoice.invoice_date.isoformat(), "customer": cust.name, "intercompany": cust.is_intercompany, "is_return": invoice.is_return,
+        "date": invoice.invoice_date.isoformat(), "is_return": invoice.is_return,
         "totals": {"net_sales": finance.money(total), "qty": float(qty), "cost": finance.money(cost),
                    "cost_data_status": finance.cost_data_status(costed, total, settings.cost_coverage_min)},
         "lines": lines,

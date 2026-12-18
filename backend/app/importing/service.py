@@ -120,11 +120,15 @@ def create_preview(db: Session, settings: Settings, content: bytes, filename: st
                 {
                     "name": s.name, "role": s.role, "company_code": s.company_code,
                     "company_status": next((c.detail_status for c in companies.values() if c.code == s.company_code), None),
-                    "columns": s.columns, "missing_columns": s.missing_columns, "rows": s.raw_rows,
+                    "columns": [c for c in s.columns if c != "Customer"],
+                    "missing_columns": [c for c in s.missing_columns if c != "Customer"], "rows": s.raw_rows,
                     "date_min": s.date_min.isoformat() if s.date_min else None,
                     "date_max": s.date_max.isoformat() if s.date_max else None,
                     "taxable_total": float(s.taxable_total) if s.taxable_total is not None else None,
-                    "sample_rows": s.samples,
+                    "sample_rows": [
+                        {"row": sample["row"], "values": {k: v for k, v in sample["values"].items() if k != "Customer"}}
+                        for sample in s.samples
+                    ],
                 }
                 for s in analysis.sheets
             ],

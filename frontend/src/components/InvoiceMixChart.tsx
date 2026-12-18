@@ -4,7 +4,7 @@ import { fmtInt } from '../lib/format';
 
 const colors = ['#2862cc', '#17a58e', '#e0912f', '#7a5bd0'];
 
-/** Show shares of invoice volume, not consolidated revenue (which may include intercompany sales). */
+/** Shows shares of invoice volume rather than revenue. */
 export function InvoiceMixChart({ companies }: { companies: CompanyKpis[] }) {
   const slices = companies.filter((company) => company.invoice_count > 0);
   const total = slices.reduce((sum, company) => sum + company.invoice_count, 0);

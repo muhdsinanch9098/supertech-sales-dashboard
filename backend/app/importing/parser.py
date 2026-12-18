@@ -19,7 +19,6 @@ from app.config import Settings
 from app.domain.finance import cost_status_for, to_decimal
 from app.domain.normalize import (
     collapse,
-    is_intercompany,
     is_return_move,
     norm_customer,
     NO_CUSTOMER,
@@ -212,12 +211,9 @@ def _parse_transaction_sheet(ws, name: str, code: str, settings: Settings, issue
         if c and c not in col_idx:
             col_idx[c] = i
     res.missing_columns = [c for c in COLUMNS if c not in col_idx]
-    # A sheet without any Customer column (for example when customer names are withheld on purpose) is accepted:
-    # its lines are stored under one placeholder name and excluded from customer rankings and counts.
+    # A sheet without the optional source column is accepted and its lines use an internal placeholder.
     no_customer_column = "Customer" not in col_idx
     missing_required = [c for c in REQUIRED if c not in col_idx and c != "Customer"]
-    if no_customer_column:
-        issues.append(Issue("warning", "CUSTOMER_COLUMN_MISSING", f"Sheet '{name}' has no Customer column. Its lines are imported without customer names; customer analysis and intercompany checks are not possible for this sheet.", name, None, "Customer"))
     for c in res.missing_columns:
         if c in missing_required or c == "Customer":
             continue
@@ -326,7 +322,7 @@ def _sheet_aggregates(res: SheetResult, issues: list[Issue], settings: Settings)
     res.taxable_total = sum((r.taxable for r in rows if r.line_type != "expense"), Decimal(0))
     for r in rows[:5]:
         res.samples.append({"row": r.row, "values": {
-            "Date": r.invoice_date.isoformat(), "Customer": r.customer, "Product": r.product, "Sales Person": r.salesperson_raw,
+            "Date": r.invoice_date.isoformat(), "Product": r.product, "Sales Person": r.salesperson_raw,
             "Move": r.move, "Qty": float(r.qty), "Taxable Amount": float(r.taxable), "Cost": float(r.cost)}})
     returns = [r for r in rows if r.line_type == "return"]
     if returns:
@@ -334,14 +330,7 @@ def _sheet_aggregates(res: SheetResult, issues: list[Issue], settings: Settings)
         issues.append(Issue("info", "NEGATIVE_RETURN", f"{len(returns)} return line(s) totalling {total:,.2f}. Returns are kept as negative amounts inside net sales (accounting treatment pending confirmation).", name, returns[0].row))
     expenses = [r for r in rows if r.line_type == "expense"]
     if expenses:
-        issues.append(Issue("info", "EXPENSE_LINE", f"{len(expenses)} line(s) with product 'EXPENSE' (no category/brand, amount {sum((r.taxable for r in expenses), Decimal(0)):,.2f}). Stored but excluded from sales, invoice and customer counts.", name, expenses[0].row))
-    inter: dict[str, list[ParsedRow]] = defaultdict(list)
-    for r in rows:
-        if r.line_type != "expense" and is_intercompany(r.customer, settings.intercompany_patterns):
-            inter[r.customer].append(r)
-    for cust, lst in inter.items():
-        total = sum((r.taxable for r in lst), Decimal(0))
-        issues.append(Issue("warning", "POSSIBLE_INTERCOMPANY", f"{len(lst)} line(s) totalling {total:,.2f} sold to '{cust}', which looks like an intercompany customer. Not eliminated; totals are not consolidated.", name, lst[0].row, "Customer", cust))
+        issues.append(Issue("info", "EXPENSE_LINE", f"{len(expenses)} line(s) with product 'EXPENSE' (no category/brand, amount {sum((r.taxable for r in expenses), Decimal(0)):,.2f}). Stored but excluded from sales and invoice counts.", name, expenses[0].row))
     no_so = [r for r in rows if r.line_type != "expense" and not r.so_reference]
     if no_so:
         issues.append(Issue("info", "MISSING_SO_REFERENCE", f"{len(no_so)} line(s) have no SO Reference.", name, no_so[0].row, "SO Reference"))
