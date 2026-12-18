@@ -22,6 +22,7 @@ from app.domain.normalize import (
     is_intercompany,
     is_return_move,
     norm_customer,
+    NO_CUSTOMER,
     norm_salesperson,
     split_move,
 )
@@ -211,9 +212,14 @@ def _parse_transaction_sheet(ws, name: str, code: str, settings: Settings, issue
         if c and c not in col_idx:
             col_idx[c] = i
     res.missing_columns = [c for c in COLUMNS if c not in col_idx]
-    missing_required = [c for c in REQUIRED if c not in col_idx]
+    # A sheet without any Customer column (for example when customer names are withheld on purpose) is accepted:
+    # its lines are stored under one placeholder name and excluded from customer rankings and counts.
+    no_customer_column = "Customer" not in col_idx
+    missing_required = [c for c in REQUIRED if c not in col_idx and c != "Customer"]
+    if no_customer_column:
+        issues.append(Issue("warning", "CUSTOMER_COLUMN_MISSING", f"Sheet '{name}' has no Customer column. Its lines are imported without customer names; customer analysis and intercompany checks are not possible for this sheet.", name, None, "Customer"))
     for c in res.missing_columns:
-        if c in missing_required:
+        if c in missing_required or c == "Customer":
             continue
         issues.append(Issue("warning", "MISSING_COLUMN", f"Optional column '{c}' is missing in sheet '{name}'; values treated as blank.", name, None, c))
     if missing_required:
@@ -234,6 +240,8 @@ def _parse_transaction_sheet(ws, name: str, code: str, settings: Settings, issue
         if d is None:
             errs.append(Issue("error", "INVALID_DATE" if cell(row, "Date") is not None else "MISSING_REQUIRED", "Date is missing or not a valid date.", name, src_row, "Date", str(cell(row, "Date"))))
         texts = {c: _clean_text(cell(row, c)) for c in ["Customer", "Product", "Sales Person", *TEXT_OPTIONAL]}
+        if no_customer_column:
+            texts["Customer"] = NO_CUSTOMER
         for c in ("Customer", "Product", "Sales Person"):
             if not texts[c]:
                 errs.append(Issue("error", "MISSING_REQUIRED", f"{c} is empty.", name, src_row, c))
@@ -443,7 +451,7 @@ def analyze_workbook(path: Path, settings: Settings) -> Analysis:
     if not found:
         blocking.append("No transaction sheets ('SPT Main' / 'SPT NT') were found.")
     for s in sheets:
-        if s.role == "transactions" and any(c in REQUIRED for c in s.missing_columns):
+        if s.role == "transactions" and any(c in REQUIRED and c != "Customer" for c in s.missing_columns):
             blocking.append(f"Sheet '{s.name}' is missing required columns.")
     if found and not any(s.rows for s in sheets):
         blocking.append("No valid transaction rows were found.")

@@ -1,5 +1,5 @@
 import type { AnalyticsDim, AnalyticsItem } from '../api/types';
-import { useAnalytics } from '../hooks/queries';
+import { useAnalytics, useSummary } from '../hooks/queries';
 import { useDrill } from '../hooks/useDrill';
 import { useFilters } from '../hooks/useFilters';
 import { drillFilter } from '../lib/filters';
@@ -18,7 +18,12 @@ function Highlight({ spec }: { spec: Spec }) {
   const { filters } = useFilters();
   const drill = useDrill();
   const q = useAnalytics(spec.dim, filters, { limit: 6 });
+  const summary = useSummary(filters);
   const item = q.data ? spec.pick(q.data.items) : undefined;
+  // Some companies' workbooks carry no customer names; say so instead of letting the card look complete.
+  const noNames = spec.dim === 'customers'
+    ? (summary.data?.companies ?? []).filter((c) => c.has_data && c.customer_data === 'missing').map((c) => c.name)
+    : [];
   return (
     <div className="card" role="group" aria-label={spec.label}>
       <div className="text-xs text-[#72829b]">{spec.label}</div>
@@ -29,6 +34,7 @@ function Highlight({ spec }: { spec: Spec }) {
           <div className="mt-1 text-lg font-extrabold">{fmtMoney(item.net_sales)}</div>
         </>
       ) : <div className="mt-3 text-[25px] font-extrabold">{q.isLoading ? '…' : '—'}</div>}
+      {noNames.length > 0 && <div className="sub mt-1">Customer names not provided for {noNames.join(', ')}</div>}
     </div>
   );
 }

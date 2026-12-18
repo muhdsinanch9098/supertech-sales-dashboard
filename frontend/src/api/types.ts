@@ -18,7 +18,8 @@ export interface FilterOptions {
 
 export interface CompanyKpis {
   code: CompanyCode; name: string; detail_status: 'complete' | 'incomplete'; has_data: boolean;
-  net_sales: number; invoice_count: number; return_value: number; units_sold: number; active_customers: number;
+  net_sales: number; invoice_count: number; return_value: number; units_sold: number; active_customers: number | null;
+  customer_data: 'available' | 'partial' | 'missing';
   gross_profit: number | null; gross_margin_pct: number | null; cost_coverage_pct: number | null;
   cost_data_status: CostDataStatus; intercompany_sales: number; expense_lines: number;
 }

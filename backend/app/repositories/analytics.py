@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.domain import finance
 from app.models import Brand, Company, Customer, ImportBatch, InvoiceLine, Product, Salesperson
+from app.domain.normalize import NO_CUSTOMER
 from app.repositories.filters import LineFilters, filtered
 
 T = InvoiceLine.taxable_amount
@@ -32,7 +33,8 @@ def metric_columns() -> list:
         _sum_if(InvoiceLine.line_type == "return").label("return_value"),
         _sum_if(sale, InvoiceLine.qty).label("units_sold"),
         func.count(distinct(case((sale, InvoiceLine.invoice_id), else_=None))).label("invoice_count"),
-        func.count(distinct(case((sale, InvoiceLine.customer_id), else_=None))).label("active_customers"),
+        func.count(distinct(case((sale & (Customer.name != NO_CUSTOMER), InvoiceLine.customer_id), else_=None))).label("active_customers"),
+        func.coalesce(func.sum(case((Customer.name == NO_CUSTOMER, 1), else_=0)), 0).label("unnamed_lines"),
         _sum_if(costed).label("costed_sales"),
         _sum_if(costed, T - InvoiceLine.cost).label("costed_profit"),
         _sum_if(Customer.is_intercompany.is_(True)).label("intercompany_sales"),
@@ -47,6 +49,8 @@ def shape_metrics(row: Any, settings: Settings) -> dict[str, Any]:
     costed_profit = Decimal(row.costed_profit or 0)
     status = finance.cost_data_status(costed_sales, net, settings.cost_coverage_min)
     ok = status == "ok"
+    lines, unnamed = int(row.line_count or 0), int(row.unnamed_lines or 0)
+    customer_data = "missing" if lines and unnamed == lines else ("partial" if unnamed else "available")
     margin = finance.margin_pct(costed_profit, costed_sales) if ok else None
     cov = finance.coverage_pct(costed_sales, net)
     return {
@@ -54,7 +58,8 @@ def shape_metrics(row: Any, settings: Settings) -> dict[str, Any]:
         "return_value": finance.money(row.return_value or 0),
         "units_sold": float(row.units_sold or 0),
         "invoice_count": int(row.invoice_count or 0),
-        "active_customers": int(row.active_customers or 0),
+        "active_customers": None if customer_data == "missing" else int(row.active_customers or 0),
+        "customer_data": customer_data,
         "gross_profit": finance.money(costed_profit) if ok else None,
         "gross_margin_pct": None if margin is None else float(round(margin, 2)),
         "cost_coverage_pct": None if cov is None else float(round(cov, 1)),
@@ -76,7 +81,7 @@ def company_summaries(db: Session, f: LineFilters, settings: Settings) -> list[d
             continue
         row = rows.get(comp.code)
         if row is None:
-            m = {"net_sales": 0.0, "return_value": 0.0, "units_sold": 0.0, "invoice_count": 0, "active_customers": 0, "gross_profit": None,
+            m = {"net_sales": 0.0, "return_value": 0.0, "units_sold": 0.0, "invoice_count": 0, "active_customers": 0, "customer_data": "available", "gross_profit": None,
                  "gross_margin_pct": None, "cost_coverage_pct": None, "cost_data_status": "incomplete", "intercompany_sales": 0.0, "has_data": False}
         else:
             m = shape_metrics(row, settings)
@@ -167,7 +172,7 @@ DIMENSIONS: dict[str, dict[str, Any]] = {
     "salespeople": {"key": Salesperson.normalized_name, "label": Salesperson.display_name, "extra": [Salesperson.is_store], "not_null": None},
     "products": {"key": Product.id, "label": Product.name, "extra": [], "not_null": None},
     "brands": {"key": Brand.name, "label": Brand.name, "extra": [], "not_null": Brand.id},
-    "customers": {"key": Customer.id, "label": Customer.name, "extra": [], "not_null": None},
+    "customers": {"key": Customer.id, "label": Customer.name, "extra": [], "not_null": None, "exclude": Customer.name != NO_CUSTOMER},
     "companies": {"key": Company.code, "label": Company.name, "extra": [], "not_null": None},
 }
 
@@ -183,6 +188,9 @@ def breakdown(db: Session, f: LineFilters, dim: str, settings: Settings, *, limi
     if d["not_null"] is not None:
         stmt = stmt.where(d["not_null"].is_not(None))
         count_stmt = count_stmt.where(d["not_null"].is_not(None))
+    if d.get("exclude") is not None:
+        stmt = stmt.where(d["exclude"])
+        count_stmt = count_stmt.where(d["exclude"])
     if q:
         like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         stmt = stmt.where(label.ilike(like, escape="\\"))
@@ -237,6 +245,8 @@ def build_warnings(db: Session, companies: list[dict[str, Any]], settings: Setti
             cov = c["cost_coverage_pct"]
             suffix = "" if cov is None else f" (cost recorded for {cov:.0f}% of net sales)"
             w.append({"code": "COST_INCOMPLETE", "severity": "warning", "message": f"{c['name']}: Cost data incomplete{suffix}; profit and margin are withheld."})
+        if c["has_data"] and c.get("customer_data") == "missing":
+            w.append({"code": "CUSTOMER_MISSING", "severity": "warning", "message": f"{c['name']}: customer names are not in the imported data, so customer analysis and intercompany checks are not available for it."})
         if c["has_data"] and c["intercompany_sales"]:
             w.append({"code": "INTERCOMPANY", "severity": "warning", "message": f"{c['name']}: AED {c['intercompany_sales']:,.2f} of sales are to possible intercompany customers and are not eliminated."})
     incomplete = list(db.scalars(select(Company.name).where(Company.detail_status == "incomplete")))

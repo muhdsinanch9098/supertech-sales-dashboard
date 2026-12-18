@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+NO_CUSTOMER = "(Customer not provided)"  # stored when a sheet has no Customer column at all
+
 _INVOICE_RE = re.compile(r"^\s*([A-Za-z]{2,5}-R?INV-\d{2}-\d{4}-\d+)\s*(?:\((.*)\))?\s*$", re.IGNORECASE)
 
 

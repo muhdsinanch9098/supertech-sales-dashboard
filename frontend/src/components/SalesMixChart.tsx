@@ -35,6 +35,9 @@ export function SalesMixChart() {
   const slices: Slice[] = top.map((i) => ({ name: itemLabel(i), value: i.net_sales, item: i }));
   if (whole - topSum > 0.5) slices.push({ name: 'All others', value: whole - topSum });
   const total = slices.reduce((s, x) => s + x.value, 0);
+  const noNames = dim === 'customers'
+    ? (summary.data?.companies ?? []).filter((c) => c.has_data && c.customer_data === 'missing').map((c) => c.name)
+    : [];
 
   return (
     <Panel title="Sales mix" sub="share of net sales" actions={
@@ -72,6 +75,7 @@ export function SalesMixChart() {
             </ul>
           </div>
         )}
+      {noNames.length > 0 && <p className="sub mt-2">Customer names are not provided for {noNames.join(', ')}; its sales are included in "All others".</p>}
     </Panel>
   );
 }
