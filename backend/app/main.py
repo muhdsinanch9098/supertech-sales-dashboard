@@ -3,10 +3,11 @@ from __future__ import annotations
 import logging
 import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import auth_routes, routes_analytics, routes_imports, routes_reports, routes_transactions
@@ -68,7 +69,25 @@ def create_app() -> FastAPI:
         """Report HTTP availability without querying application data."""
         return {"status": "ok"}
 
+    _serve_website(app, settings.static_dir)
     return app
+
+
+def _serve_website(app: FastAPI, static_dir: str) -> None:
+    """When hosted, serve the built website from the same address as the API (so login cookies stay first-party)."""
+    root = Path(static_dir).resolve() if static_dir else None
+    if root is None or not (root / "index.html").is_file():
+        return
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def website(path: str):
+        """Return a real file if it exists inside the website folder, otherwise the app shell (client-side routing)."""
+        if path == "api" or path.startswith("api/"):
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and root in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     google_discovery_url: str = "https://accounts.google.com/.well-known/openid-configuration"
     frontend_url: str = "http://localhost:5173"
 
+    # Hosting: folder holding the built website (frontend/dist). Empty = API only (local development).
+    static_dir: str = ""
+
     # Server-side allowlist (comma separated e-mails). Checked on the server only.
     allowed_emails: Annotated[list[str], NoDecode] = ["shibunsaffer@gmail.com"]
 
@@ -44,6 +47,17 @@ class Settings(BaseSettings):
     intercompany_patterns: Annotated[list[str], NoDecode] = ["SUPERTECH"]
     allow_consolidated_totals: bool = False  # keep False until intercompany treatment is approved
     salesperson_aliases: Annotated[dict[str, str], NoDecode] = {"RASHIDTC": "RASHID TC"}
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalise_db_url(cls, v: object) -> object:
+        """Hosts such as Neon and Render give postgres:// or postgresql:// URLs; use the psycopg 3 driver."""
+        if isinstance(v, str):
+            v = v.strip()
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @field_validator("allowed_emails", "intercompany_patterns", mode="before")
     @classmethod
