@@ -4,10 +4,12 @@ from __future__ import annotations
 import csv
 import io
 from decimal import Decimal
+from itertools import chain, islice
 from typing import Any, Iterable
 
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
+from openpyxl.utils import get_column_letter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -115,9 +117,27 @@ def to_csv(header: list[str], rows: Iterable[list[Any]]) -> Iterable[bytes]:
 def _append_sheet(wb: Workbook, name: str, header: list[str], rows: Iterable[list[Any]]) -> None:
     """Write one worksheet without retaining the report's rows in the workbook object."""
     ws = wb.create_sheet(title=name[:31])
+    rows = iter(rows)
+    sample = list(islice(rows, 200))  # widths come from the first rows, so large reports still stream
+    for i, width in enumerate(_column_widths(header, sample), start=1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.freeze_panes = "A2"
     ws.append([_text_cell(ws, h) for h in header])
-    for row in rows:
+    for row in chain(sample, rows):
         ws.append([_text_cell(ws, c) for c in row])
+
+
+def _column_widths(header: list[str], sample: list[list[Any]]) -> list[float]:
+    """Width in characters that fits the header and typical values, kept between 10 and 60."""
+    widths = []
+    for i, h in enumerate(header):
+        longest = len(str(h))
+        for row in sample:
+            if i < len(row) and row[i] is not None:
+                v = row[i]
+                longest = max(longest, len(f"{v:,.2f}") if isinstance(v, float) else len(str(v)))
+        widths.append(float(min(max(longest + 2, 10), 60)))
+    return widths
 
 
 def _workbook_bytes(wb: Workbook) -> bytes:

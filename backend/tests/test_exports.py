@@ -106,3 +106,18 @@ def test_export_is_audited(loaded):
 
     with new_session() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.action == "export")) is not None
+
+
+def test_excel_columns_are_wide_enough_and_header_is_frozen(client, auth, workbook_path):
+    """Exports must open readable: long names are not cut off and the header row stays visible."""
+    import io
+
+    import openpyxl
+
+    build_workbook(workbook_path, main=[line(customer="A VERY LONG CUSTOMER NAME TRADING COMPANY LLC", taxable=500)])
+    assert import_file(client, auth, workbook_path).status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(client.get("/api/reports/customer/export?format=xlsx").content))
+    ws = wb.active
+    assert ws.freeze_panes == "A2"
+    assert ws.column_dimensions["A"].width >= 40
+    assert all(ws.column_dimensions[c].width >= 10 for c in "BCD")
