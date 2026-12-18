@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.importing import service
 from app.models import AppSession, ImportBatch, ImportValidationIssue
+from app.privacy import public_sheets, visible_issue_clause
 from app.security import PROTECTED, audit, current_session
 
 router = APIRouter(prefix="/api/imports", tags=["imports"], dependencies=PROTECTED)
@@ -27,7 +28,7 @@ def _severity_counts(db: Session, batch_id: int) -> dict[str, int]:
     """Include zero counts so the preview and validation views show the same categories."""
     counts = dict(db.execute(
         select(ImportValidationIssue.severity, func.count())
-        .where(ImportValidationIssue.batch_id == batch_id)
+        .where(ImportValidationIssue.batch_id == batch_id, *visible_issue_clause())
         .group_by(ImportValidationIssue.severity)
     ).all())
     return {severity: counts.get(severity, 0) for severity in SEVERITY_RANK}
@@ -85,7 +86,7 @@ def get_import(batch_id: int, db: Session = Depends(get_db)):
 def preview(batch_id: int, db: Session = Depends(get_db)):
     """Return the stored sheet summaries without reparsing the uploaded workbook."""
     b = get_batch(db, batch_id)
-    return {"batch": batch_out(db, b), "sheets": (b.summary or {}).get("sheets", [])}
+    return {"batch": batch_out(db, b), "sheets": public_sheets((b.summary or {}).get("sheets", []))}
 
 
 @router.get("/{batch_id}/validation")
@@ -99,7 +100,7 @@ def validation(
 ):
     """Page matching issues, but keep severity and code counts scoped to the entire batch."""
     get_batch(db, batch_id)
-    base = select(ImportValidationIssue).where(ImportValidationIssue.batch_id == batch_id)
+    base = select(ImportValidationIssue).where(ImportValidationIssue.batch_id == batch_id, *visible_issue_clause())
     if severity:
         base = base.where(ImportValidationIssue.severity == severity)
     if code:
@@ -109,7 +110,7 @@ def validation(
     rows = db.scalars(base.order_by(order, ImportValidationIssue.code, ImportValidationIssue.source_row, ImportValidationIssue.id).limit(page_size).offset((page - 1) * page_size)).all()
     code_rows = db.execute(
         select(ImportValidationIssue.code, ImportValidationIssue.severity, func.count(), func.min(ImportValidationIssue.message))
-        .where(ImportValidationIssue.batch_id == batch_id).group_by(ImportValidationIssue.code, ImportValidationIssue.severity)
+        .where(ImportValidationIssue.batch_id == batch_id, *visible_issue_clause()).group_by(ImportValidationIssue.code, ImportValidationIssue.severity)
     ).all()
     by_code = sorted(({"code": c, "severity": s, "count": n, "example": m} for c, s, n, m in code_rows), key=lambda x: (SEVERITY_RANK[x["severity"]], x["code"]))
     return {

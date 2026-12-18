@@ -7,13 +7,13 @@ from tests.conftest import build_workbook, import_file, line
 
 @pytest.fixture
 def loaded(client, auth, workbook_path):
-    """Main: 3 sales (+ return + intercompany); NT: costs all zero (as in the real workbook)."""
+    """Main: 3 sales (+ return + one large sale); NT: costs all zero (as in the real workbook)."""
     main = [
         line(d=date(2026, 8, 3), sp="Jamal", taxable=1000, cost=800, move="HO-INV-08-2026-1"),
         line(d=date(2026, 8, 4), sp="Anand", taxable=3000, cost=2000, move="HO-INV-08-2026-2", brand="DELL", product="LAPTOP B"),
         line(d=date(2026, 8, 5), sp="Store", taxable=500, cost=0, move="HO-INV-08-2026-3"),                       # no cost
         line(d=date(2026, 8, 6), sp="Jamal", taxable=-200, cost=-150, qty=-1, move="HO-RINV-08-2026-1"),          # return
-        line(d=date(2026, 8, 10), sp="Jamal", customer="SUPERTECH GLOBAL JAFZA", taxable=4000, cost=3900, move="HO-INV-08-2026-4"),
+        line(d=date(2026, 8, 10), sp="Jamal", taxable=4000, cost=3900, move="HO-INV-08-2026-4"),
     ]
     nt = [line(d=date(2026, 8, 4), sp="Jamal", taxable=700, cost=0, move="HOG-INV-08-2026-1"),
           line(d=date(2026, 8, 12), sp="Rashidtc", taxable=300, cost=0, move="HOG-INV-08-2026-2")]
@@ -74,8 +74,8 @@ def test_filters_company_date_salesperson_brand(loaded):
     assert comp(g("date_from=2026-08-04&date_to=2026-08-05&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3500
     assert comp(g("salesperson=ANAND&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3000
     assert comp(g("brand=DELL&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 3000
-    # customer / intercompany filters no longer exist: they are ignored and change nothing
-    assert comp(g("customer=supertech&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300
+    # customer filters no longer exist: the parameters are ignored, never applied
+    assert comp(g("customer=nobody&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300
     assert comp(g("intercompany=only&company=SPT_MAIN"), "SPT_MAIN")["net_sales"] == 8300
 
 
@@ -146,7 +146,7 @@ def test_search_treats_wildcards_literally(loaded):
 
 def test_invoice_drilldown_has_lines_source_and_flags(loaded):
     d = loaded.get("/api/transactions/invoice", params={"company": "SPT_NT", "number": "HOG-INV-08-2026-1"}).json()
-    assert "customer" not in d and "intercompany" not in d and len(d["lines"]) == 1
+    assert "customer" not in d and len(d["lines"]) == 1
     ln = d["lines"][0]
     assert ln["source_sheet"] == "SPT NT" and ln["source_row"] == 2
     assert any(f["code"] == "ZERO_COST" for f in ln["flags"])

@@ -20,9 +20,9 @@ def test_normal_values_untouched():
 
 @pytest.fixture
 def loaded(client, auth, workbook_path):
-    main = [line(customer="=HYPERLINK(\"http://evil\",\"x\")", sp="Jamal"),
-            line(customer="Normal Co", move="HO-INV-08-2026-2", taxable=50),
-            line(customer="Normal Co", move="HO-RINV-08-2026-1", qty=-1, taxable=-20, cost=-10)]
+    main = [line(product="=HYPERLINK(\"http://evil\",\"x\")", sp="Jamal"),
+            line(product="Normal Item", move="HO-INV-08-2026-2", taxable=50),
+            line(product="Normal Item", move="HO-RINV-08-2026-1", qty=-1, taxable=-20, cost=-10)]
     build_workbook(workbook_path, main=main)
     import_file(client, auth, workbook_path)
     return client
@@ -32,7 +32,9 @@ def test_csv_export_neutralises_formula_text(loaded):
     r = loaded.get("/api/reports/transactions/export?format=csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
-    assert not any(cell.startswith("=") for row in rows for cell in row)
+    products = [x[4] for x in rows[1:]]
+    assert "'=HYPERLINK(\"http://evil\",\"x\")" in products
+    assert not any(c.startswith("=") for c in products)
 
 
 def test_xlsx_export_has_no_formula_cells(loaded):
@@ -44,10 +46,10 @@ def test_xlsx_export_has_no_formula_cells(loaded):
 
 
 def test_export_respects_filters(loaded):
-    rows = list(csv.reader(io.StringIO(loaded.get("/api/reports/transactions/export?format=csv&q=HO-INV-08-2026-2").content.decode("utf-8-sig"))))
-    assert len(rows) == 1 + 1 and all("HO-INV-08-2026-2" in " ".join(r) for r in rows[1:])
+    rows = list(csv.reader(io.StringIO(loaded.get("/api/reports/transactions/export?format=csv&product=normal").content.decode("utf-8-sig"))))
+    assert len(rows) == 1 + 2 and all("Normal" in r[4] for r in rows[1:])
     returns = list(csv.reader(io.StringIO(loaded.get("/api/reports/returns/export?format=csv").content.decode("utf-8-sig"))))
-    assert len(returns) == 2 and "return" in returns[1]
+    assert len(returns) == 2 and returns[1][12] == "return"
 
 
 def test_all_report_kinds_export(loaded):
@@ -59,7 +61,7 @@ def test_all_report_kinds_export(loaded):
 
 
 def test_consolidated_workbook_matches_individual_reports(loaded):
-    query = "salesperson=JAMAL"
+    query = "product=Normal"
     response = loaded.get(f"/api/reports/consolidated.xlsx?{query}")
     assert response.status_code == 200 and '.xlsx"' in response.headers["content-disposition"]
     workbook = openpyxl.load_workbook(io.BytesIO(response.content))
@@ -77,7 +79,7 @@ def test_company_report_marks_cost_incomplete_text(loaded):
 
 
 def test_zip_contains_each_filtered_excel_report(loaded):
-    query = "salesperson=JAMAL"
+    query = "product=Normal"
     response = loaded.get(f"/api/reports/bundle.zip?{query}")
     assert response.status_code == 200 and response.headers["content-type"] == "application/zip"
     catalog = loaded.get("/api/reports/catalog").json()
@@ -108,9 +110,14 @@ def test_export_is_audited(loaded):
 
 def test_excel_columns_are_wide_enough_and_header_is_frozen(client, auth, workbook_path):
     """Exports must open readable: long names are not cut off and the header row stays visible."""
-    build_workbook(workbook_path, main=[line(sp="A VERY LONG SALESPERSON NAME FOR TESTING", taxable=500)])
+    import io
+
+    import openpyxl
+
+    build_workbook(workbook_path, main=[line(product="A VERY LONG PRODUCT NAME WITH MANY WORDS FOR TESTING WIDTH", taxable=500)])
     assert import_file(client, auth, workbook_path).status_code == 200
-    wb = openpyxl.load_workbook(io.BytesIO(client.get("/api/reports/transactions/export?format=xlsx").content))
+    wb = openpyxl.load_workbook(io.BytesIO(client.get("/api/reports/product/export?format=xlsx").content))
     ws = wb.active
     assert ws.freeze_panes == "A2"
-    assert all(ws.column_dimensions[c].width >= 10 for c in "ABC")
+    assert ws.column_dimensions["A"].width >= 40
+    assert all(ws.column_dimensions[c].width >= 10 for c in "BCD")

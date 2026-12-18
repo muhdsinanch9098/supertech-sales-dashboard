@@ -13,6 +13,7 @@ from app.db import get_db
 from app.domain import finance
 from app.domain.normalize import split_move
 from app.models import Brand, Company, ImportValidationIssue, Invoice, InvoiceLine, Product, Salesperson
+from app.privacy import visible_issue_clause
 from app.repositories.filters import LineFilters, base_from, filters_dep, filtered
 from app.security import PROTECTED
 
@@ -32,7 +33,7 @@ def issue_counts(db: Session, rows: list) -> dict[tuple[int, str, int], list[Imp
     batches = {r.import_batch_id for r in rows}
     wanted = {(r.import_batch_id, r.source_sheet, r.source_row) for r in rows}
     out: dict[tuple[int, str, int], list[ImportValidationIssue]] = {}
-    q = select(ImportValidationIssue).where(ImportValidationIssue.batch_id.in_(batches), ImportValidationIssue.source_row.is_not(None))
+    q = select(ImportValidationIssue).where(ImportValidationIssue.batch_id.in_(batches), ImportValidationIssue.source_row.is_not(None), *visible_issue_clause())
     for i in db.scalars(q):
         k = (i.batch_id, i.sheet or "", i.source_row)
         if k in wanted:

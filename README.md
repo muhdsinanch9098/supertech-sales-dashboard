@@ -93,12 +93,15 @@ Open **http://localhost:5173** → _Continue with Google_. In development, Vite 
 ## 6. First use
 
 1. **Upload Reports** → choose the `.xlsx` workbook → review sheets, validation results → tick the review box → **Confirm import**.
-2. Dashboard, Transactions, Sales Team, Products, Customers, Company Comparison and Reports now show the data.
+2. Dashboard, Transactions, Sales Team, Products, Company Comparison and Reports now show the data.
 3. Uploading the same file again is safe: the screen forces an explicit choice and nothing is ever deleted automatically.
 
 The dashboard's sales trend shows net sales over time. Its pie chart shows each company's share
 of filtered **sales invoice count**, not consolidated revenue. The top individual performer is ranked
 by filtered net sales; the Store account stays in the contributor list but cannot win that distinction.
+
+## Customer information
+The dashboard does not show or export customer details anywhere (screens, API, reports, Excel and ZIP exports, import preview and validation). A `Customer` column in an uploaded workbook is still accepted, but it stays inside the database only and is never returned.
 
 ## Run the tests
 

@@ -25,7 +25,7 @@ def test_returns_expenses_costs_and_duplicates_are_flagged(client, auth, workboo
     main = [
         line(),
         line(move="HO-RINV-08-2026-0001", qty=-1, taxable=-500, cost=-400),
-        line(customer="SUPERTECH GLOBAL JAFZA", move="HO-INV-08-2026-1002", taxable=2000, cost=1500),
+        line(move="HO-INV-08-2026-1002", taxable=2000, cost=1500),
         line(move="HO-INV-08-2026-1003", taxable=300, cost=0),                      # zero cost
         line(move="HO-INV-08-2026-1004", taxable=100, cost=150),                    # below cost
         line(move="HO-INV-08-2026-1005"), line(move="HO-INV-08-2026-1005"),         # identical rows
@@ -36,7 +36,6 @@ def test_returns_expenses_costs_and_duplicates_are_flagged(client, auth, workboo
     assert r.status_code == 201
     got, _ = codes(client, auth, r.json()["id"])
     assert {"NEGATIVE_RETURN", "ZERO_COST", "BELOW_COST", "DUPLICATE_IN_FILE", "EXPENSE_LINE"} <= got
-    assert "POSSIBLE_INTERCOMPANY" not in got
     assert r.json()["can_confirm"] is True
 
 
@@ -133,8 +132,8 @@ def test_missing_required_column_blocks_import(client, auth, workbook_path):
 def test_invalid_rows_are_rejected_but_good_rows_import(client, auth, workbook_path):
     bad_date = line(); bad_date[0] = "not a date"
     bad_num = line(move="HO-INV-08-2026-1002"); bad_num[13] = "abc"
-    missing_customer = line(move="HO-INV-08-2026-1003", customer=None)
-    build_workbook(workbook_path, main=[line(), bad_date, bad_num, missing_customer])
+    missing_product = line(move="HO-INV-08-2026-1003", product=None)
+    build_workbook(workbook_path, main=[line(), bad_date, bad_num, missing_product])
     up = upload(client, auth, workbook_path).json()
     assert up["rows_rejected"] == 3
     got, _ = codes(client, auth, up["id"])

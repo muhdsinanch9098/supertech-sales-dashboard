@@ -34,11 +34,11 @@ COLUMNS = [
     "Qty", "Product Cost", "Sold Cost", "Total Sold Cost", "Taxable Amount", "Cost", "Company Profit",
     "Company Profit Percentage",
 ]
-REQUIRED = ["Date", "Customer", "Product", "Sales Person", "Qty", "Taxable Amount"]
+REQUIRED = ["Date", "Product", "Sales Person", "Qty", "Taxable Amount"]
 TEXT_OPTIONAL = ["Category", "Brand", "Department", "Move", "SO Reference"]
 NUM_OPTIONAL = ["Product Cost", "Sold Cost", "Total Sold Cost", "Cost", "Company Profit"]
 TOLERANCE = Decimal("0.5")
-MAX_LEN = {"Customer": 300, "Product": 2000, "Sales Person": 100, "Category": 200, "Brand": 100, "Department": 200, "Move": 200}
+MAX_LEN = {"Product": 2000, "Sales Person": 100, "Category": 200, "Brand": 100, "Department": 200, "Move": 200}
 
 
 @dataclass
@@ -211,9 +211,9 @@ def _parse_transaction_sheet(ws, name: str, code: str, settings: Settings, issue
         if c and c not in col_idx:
             col_idx[c] = i
     res.missing_columns = [c for c in COLUMNS if c not in col_idx]
-    # A sheet without the optional source column is accepted and its lines use an internal placeholder.
-    no_customer_column = "Customer" not in col_idx
-    missing_required = [c for c in REQUIRED if c not in col_idx and c != "Customer"]
+    # The Customer column is internal only: it is never validated or reported, and a missing or blank value is stored
+    # as a placeholder so older workbooks and records keep working.
+    missing_required = [c for c in REQUIRED if c not in col_idx]
     for c in res.missing_columns:
         if c in missing_required or c == "Customer":
             continue
@@ -236,9 +236,8 @@ def _parse_transaction_sheet(ws, name: str, code: str, settings: Settings, issue
         if d is None:
             errs.append(Issue("error", "INVALID_DATE" if cell(row, "Date") is not None else "MISSING_REQUIRED", "Date is missing or not a valid date.", name, src_row, "Date", str(cell(row, "Date"))))
         texts = {c: _clean_text(cell(row, c)) for c in ["Customer", "Product", "Sales Person", *TEXT_OPTIONAL]}
-        if no_customer_column:
-            texts["Customer"] = NO_CUSTOMER
-        for c in ("Customer", "Product", "Sales Person"):
+        texts["Customer"] = (texts["Customer"] or NO_CUSTOMER)[:300]
+        for c in ("Product", "Sales Person"):
             if not texts[c]:
                 errs.append(Issue("error", "MISSING_REQUIRED", f"{c} is empty.", name, src_row, c))
         for c, limit in MAX_LEN.items():
@@ -440,7 +439,7 @@ def analyze_workbook(path: Path, settings: Settings) -> Analysis:
     if not found:
         blocking.append("No transaction sheets ('SPT Main' / 'SPT NT') were found.")
     for s in sheets:
-        if s.role == "transactions" and any(c in REQUIRED and c != "Customer" for c in s.missing_columns):
+        if s.role == "transactions" and any(c in REQUIRED for c in s.missing_columns):
             blocking.append(f"Sheet '{s.name}' is missing required columns.")
     if found and not any(s.rows for s in sheets):
         blocking.append("No valid transaction rows were found.")

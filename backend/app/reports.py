@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import Brand, Company, ImportBatch, ImportValidationIssue, InvoiceLine, Product, Salesperson
+from app.privacy import visible_issue_clause
 from app.repositories import analytics
 from app.repositories.filters import LineFilters, filtered
 
@@ -93,7 +94,7 @@ def build_report(db: Session, settings: Settings, kind: str, f: LineFilters) -> 
         header = ["Batch", "File", "Severity", "Code", "Message", "Sheet", "Source row", "Field", "Value"]
         if not batch:
             return "data_quality", header, []
-        issues = db.scalars(select(ImportValidationIssue).where(ImportValidationIssue.batch_id == batch.id).order_by(ImportValidationIssue.id))
+        issues = db.scalars(select(ImportValidationIssue).where(ImportValidationIssue.batch_id == batch.id, *visible_issue_clause()).order_by(ImportValidationIssue.id))
         return "data_quality", header, ([batch.id, batch.filename, i.severity, i.code, i.message, i.sheet, i.source_row, i.field, i.value] for i in issues)
     raise KeyError(kind)
 

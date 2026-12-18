@@ -91,6 +91,9 @@ ImportBatch = { id, filename, sha256, size_bytes, status:"previewed"|"confirmed"
   issue_counts:{error,warning,info}, can_confirm:boolean, blocking_errors:[string],
   overlap:null|{ companies:[{code, name, matching_existing_lines, existing_lines_in_range}] } }
 ```
+## Customer information
+Customer details are never returned, shown or exported: there is no customers analytics dimension (`/api/analytics/customers` is 404), no customer filter, sort, field, KPI, warning or report, and import previews and validation responses leave customer data out. An uploaded `Customer` column is accepted but only kept internally for backward compatibility with existing records.
+
 ## Reports
 - `GET /api/reports/catalog` -> `[{kind,title,description}]` kinds: `transactions, sales, salesperson, product, company, returns, data_quality`
 - `GET /api/reports/{kind}/export?format=csv|xlsx` (+shared filters) -> file download. Use a plain link/anchor (`<a href>`), cookies authenticate.
