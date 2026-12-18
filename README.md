@@ -3,19 +3,16 @@
 Sales management and analytics for Supertech Computer, Dubai. Approved users sign in with Google, import the Excel sales
 workbook, review validation issues, explore invoice lines, and export filtered reports.
 
-* **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts, React Router, TanStack Query
-* **Backend:** Python 3.12+, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic, openpyxl, Authlib (Google OpenID Connect)
-* **Database:** PostgreSQL 14+ (no Docker needed)
-
-> Read **`docs/DECISIONS_AND_OPEN_QUESTIONS.md`** before showing this to the client. It lists what the real workbook
-> contains, the financial rules I applied, and the questions that need their answer.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts, React Router, TanStack Query
+- **Backend:** Python 3.12+, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic, openpyxl, Authlib (Google OpenID Connect)
+- **Database:** PostgreSQL 14+ (no Docker needed)
 
 ## What is in the folder
 
 ```
 backend/    FastAPI app, Alembic migration, pytest tests      (app/ = code, tests/, alembic/)
 frontend/   React app                                          (src/)
-docs/       API_CONTRACT.md  DECISIONS_AND_OPEN_QUESTIONS.md
+docs/       API_CONTRACT.md
 ```
 
 For backend changes, keep HTTP concerns (authentication, request validation, and response shape) in
@@ -53,10 +50,10 @@ copy .env.example .env
 
 Edit `.env` (Notepad is fine):
 
-* `DATABASE_URL` – put your PostgreSQL password in place of `YOUR_PASSWORD`.
-* `SECRET_KEY` – paste the output of `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-* `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` – from step 4 below.
-* `ALLOWED_EMAILS` – comma-separated e-mail addresses allowed to sign in (initially `shibunsaffer@gmail.com`).
+- `DATABASE_URL` – put your PostgreSQL password in place of `YOUR_PASSWORD`.
+- `SECRET_KEY` – paste the output of `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` – from step 4 below.
+- `ALLOWED_EMAILS` – comma-separated e-mail addresses allowed to sign in (initially `shibunsaffer@gmail.com`).
 
 Then create the tables and start the server:
 
@@ -72,8 +69,8 @@ Check http://localhost:8000/api/health shows `{"status":"ok"}`. API docs (develo
 ## 4. Google sign-in (one-time setup, free)
 
 1. Go to https://console.cloud.google.com/ and create a project (e.g. "Supertech Sales").
-2. **APIs & Services → OAuth consent screen**: choose *External*, enter an app name and your e-mail. While the app is in
-   *Testing* status, add every allowed e-mail under **Test users**.
+2. **APIs & Services → OAuth consent screen**: choose _External_, enter an app name and your e-mail. While the app is in
+   _Testing_ status, add every allowed e-mail under **Test users**.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
 4. Under **Authorized redirect URIs** add exactly: `http://localhost:8000/api/auth/google/callback`
    (for production add your real https address, and set `GOOGLE_REDIRECT_URI` and `FRONTEND_URL` to match).
@@ -91,7 +88,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** → *Continue with Google*. In development, Vite forwards `/api` to the backend on port 8000.
+Open **http://localhost:5173** → _Continue with Google_. In development, Vite forwards `/api` to the backend on port 8000.
 
 ## 6. First use
 
@@ -117,12 +114,12 @@ empty database `supertech_test` and run `set TEST_DATABASE_URL=postgresql+psycop
 
 ## Production notes
 
-* `APP_ENV=production`, `COOKIE_SECURE=true` and HTTPS are required (the app refuses to start otherwise). Use a strong `SECRET_KEY`.
-* Build the frontend with `npm run build` (output in `frontend/dist`) and serve it from the same domain as the API behind a
+- `APP_ENV=production`, `COOKIE_SECURE=true` and HTTPS are required (the app refuses to start otherwise). Use a strong `SECRET_KEY`.
+- Build the frontend with `npm run build` (output in `frontend/dist`) and serve it from the same domain as the API behind a
   reverse proxy that forwards `/api` to the backend (Azure App Service / Container Apps both work). Keep secrets in the host's
   settings, never in the repository. The API docs are switched off in production.
-* Uploaded workbooks are stored under `UPLOAD_DIR` so the import can be re-read at confirmation; back up or purge it as policy requires.
-* **ERP later:** `backend/app/importing/sources.py` defines the ingestion boundary. An ERP adapter only has to produce the same
+- Uploaded workbooks are stored under `UPLOAD_DIR` so the import can be re-read at confirmation; back up or purge it as policy requires.
+- **ERP later:** `backend/app/importing/sources.py` defines the ingestion boundary. An ERP adapter only has to produce the same
   parsed rows and validation issues; validation review, overlap handling, persistence and analytics stay unchanged. No ERP
   connectivity is implemented.
 
